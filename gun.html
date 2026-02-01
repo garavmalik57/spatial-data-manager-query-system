@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gun Details</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    .viewer {
+      margin-top: 30px;
+      width: 100%;
+      height: 500px;
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      border: 3px dashed #667eea;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 20px;
+      color: #2c3e50;
+      font-size: 20px;
+      font-weight: 500;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .viewer::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+      transition: left 0.5s;
+    }
+    
+    .viewer:hover {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-color: #fff;
+      transform: scale(1.02);
+      box-shadow: 0 15px 35px rgba(102, 126, 234, 0.3);
+    }
+    
+    .viewer:hover::before {
+      left: 100%;
+    }
+    
+    .gun-info {
+      background: rgba(255,255,255,0.95);
+      padding: 25px;
+      border-radius: 15px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+      border-left: 5px solid #667eea;
+    }
+    
+    .gun-info h3 {
+      margin: 0 0 15px 0;
+      color: #2c3e50;
+      font-size: 1.5em;
+    }
+    
+    .gun-info p {
+      margin: 10px 0;
+      color: #555;
+      line-height: 1.6;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+    
+    .stat-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      border: 2px solid transparent;
+      transition: all 0.3s ease;
+    }
+    
+    .stat-card:hover {
+      border-color: #667eea;
+      transform: translateY(-5px);
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.2);
+    }
+    
+    .stat-number {
+      font-size: 2em;
+      font-weight: bold;
+      color: #667eea;
+      margin-bottom: 5px;
+    }
+    
+    .stat-label {
+      color: #666;
+      font-size: 0.9em;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .upload {
+      margin-top: 24px;
+      background: #fff;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+      border-left: 5px solid #764ba2;
+    }
+
+    .list {
+      margin-top: 24px;
+      background: #fff;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+      border-left: 5px solid #2c3e50;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Gun Details</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="#">Upload</a>
+      <a href="#">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <h2 id="gunName">Gun: </h2>
+      
+      <div class="gun-info">
+        <h3>Weapon Information</h3>
+        <p><strong>Type:</strong> <span id="gunType">Assault Rifle</span></p>
+        <p><strong>Origin:</strong> <span id="gunOrigin">Various</span></p>
+        <p><strong>Caliber:</strong> <span id="gunCaliber">7.62mm</span></p>
+        <p><strong>Status:</strong> <span id="gunStatus">Active Service</span></p>
+      </div>
+      
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-number" id="coordinateCount">0</div>
+          <div class="stat-label">3D Points</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="fileSize">0 MB</div>
+          <div class="stat-label">File Size</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="lastUpdated">-</div>
+          <div class="stat-label">Last Updated</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="accuracy">-</div>
+          <div class="stat-label">Accuracy</div>
+        </div>
+      </div>
+
+      <div class="upload">
+        <h3>Upload CSV</h3>
+        <form id="uploadForm">
+          <input type="text" id="name" name="name" placeholder="Gun name" required>
+          <input type="file" id="file" name="file" accept=".csv" required>
+          <button type="submit">Upload</button>
+        </form>
+        <div id="uploadMsg"></div>
+      </div>
+
+      <div class="list">
+        <h3>Uploaded Guns</h3>
+        <ul id="gunList"></ul>
+      </div>
+      
+      <div class="viewer" id="viewer">
+        <div style="text-align: center;">
+          <div style="font-size: 48px; margin-bottom: 15px;">🔫</div>
+          <div>3D Coordinate Viewer</div>
+          <div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">Click to load 3D model</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2025 Gun Coordinate Project</p>
+  </footer>
+
+  <script>
+    // Get gun name and ID from query string (e.g., gun.html?id=1&name=M44)
+    const params = new URLSearchParams(window.location.search);
+    const gunId = params.get("id");
+    const gunName = params.get("name") || "Unknown";
+    document.getElementById("gunName").textContent = "Gun: " + gunName;
+
+    const apiBase = `${window.location.origin}/api`; // same-origin with backend
+
+    // Handle upload
+    const uploadForm = document.getElementById('uploadForm');
+    const uploadMsg = document.getElementById('uploadMsg');
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(uploadForm);
+      uploadMsg.textContent = 'Uploading...';
+      console.log('Uploading to:', `${apiBase}/guns/upload/`);
+      try {
+        const res = await fetch(`${apiBase}/guns/upload/`, {
+          method: 'POST',
+          body: formData
+        });
+        console.log('Response status:', res.status);
+        const data = await res.json();
+        console.log('Response data:', data);
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        uploadMsg.textContent = 'Uploaded: ' + data.name;
+        uploadMsg.style.color = 'green';
+        loadList();
+      } catch (err) {
+        console.error('Upload error:', err);
+        uploadMsg.textContent = 'Error: ' + err.message;
+        uploadMsg.style.color = 'red';
+      }
+    });
+
+    // Load list of guns
+    async function loadList() {
+      const listEl = document.getElementById('gunList');
+      listEl.innerHTML = 'Loading...';
+      console.log('Loading guns from:', `${apiBase}/guns/`);
+      try {
+        const res = await fetch(`${apiBase}/guns/`);
+        console.log('List response status:', res.status);
+        const data = await res.json();
+        console.log('List response data:', data);
+        listEl.innerHTML = '';
+        (data.results || []).forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = `${item.name} (id: ${item.id})`;
+          li.style.cursor = 'pointer';
+          li.addEventListener('click', () => fetchCoords(item.id, item.name));
+          listEl.appendChild(li);
+        });
+        if ((data.results || []).length === 0) {
+          listEl.innerHTML = '<li>No guns uploaded yet</li>';
+        }
+      } catch (e) {
+        console.error('Load list error:', e);
+        listEl.textContent = 'Failed to load list: ' + e.message;
+      }
+    }
+
+    let scene, camera, renderer, points;
+
+    async function fetchCoords(id, name) {
+      const res = await fetch(`${apiBase}/guns/${id}/coordinates/`);
+      const data = await res.json();
+      if (!res.ok) {
+        alert('Failed to load coordinates');
+        return;
+      }
+      document.getElementById('gunName').textContent = 'Gun: ' + name;
+      document.getElementById('coordinateCount').textContent = data.coordinates.length;
+      document.getElementById('lastUpdated').textContent = new Date().toLocaleDateString();
+
+      // Plot 3D coordinates
+      plot3DCoordinates(data.coordinates, name);
+    }
+
+    function plot3DCoordinates(coords, name) {
+      const viewer = document.getElementById('viewer');
+      viewer.innerHTML = '';
+      
+      // Create scene
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(75, viewer.clientWidth / viewer.clientHeight, 0.1, 1000);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+      renderer.setClearColor(0x1f2937);
+      viewer.appendChild(renderer.domElement);
+
+      // Create points geometry
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(coords.length * 3);
+      
+      coords.forEach((coord, i) => {
+        positions[i * 3] = coord.x;
+        positions[i * 3 + 1] = coord.y;
+        positions[i * 3 + 2] = coord.z;
+      });
+      
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      
+      // Create material and points
+      const material = new THREE.PointsMaterial({ 
+        color: 0x667eea, 
+        size: 0.02,
+        sizeAttenuation: true 
+      });
+      points = new THREE.Points(geometry, material);
+      scene.add(points);
+
+      // Add lighting
+      const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+      scene.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      directionalLight.position.set(1, 1, 1);
+      scene.add(directionalLight);
+
+      // Position camera
+      camera.position.z = 3;
+      camera.lookAt(0, 0, 0);
+
+      // Add controls
+      let mouseX = 0, mouseY = 0;
+      let isMouseDown = false;
+      
+      viewer.addEventListener('mousedown', (e) => {
+        isMouseDown = true;
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      });
+      
+      viewer.addEventListener('mouseup', () => {
+        isMouseDown = false;
+      });
+      
+      viewer.addEventListener('mousemove', (e) => {
+        if (!isMouseDown) return;
+        
+        const deltaX = e.clientX - mouseX;
+        const deltaY = e.clientY - mouseY;
+        
+        points.rotation.y += deltaX * 0.01;
+        points.rotation.x += deltaY * 0.01;
+        
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      });
+
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      // Add title
+      const title = document.createElement('div');
+      title.style.position = 'absolute';
+      title.style.top = '10px';
+      title.style.left = '10px';
+      title.style.color = 'white';
+      title.style.fontSize = '16px';
+      title.style.fontWeight = 'bold';
+      title.textContent = `${name} - ${coords.length} points`;
+      viewer.appendChild(title);
+    }
+
+    // Initial load
+    loadList();
+    
+    // If we have a gun ID from the URL, automatically load its coordinates
+    if (gunId) {
+      fetchCoords(gunId, gunName);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gun Database</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Gun Coordinate Database</h1>
+    <nav>
+      <a href="#">Home</a>
+      <a href="#">Upload</a>
+      <a href="#">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="gun-list">
+      <h2>Available Guns</h2>
+      <div id="gunList">
+        <p>Loading guns...</p>
+      </div>
+    </section>
+
+    <section class="upload-form">
+      <h2>Upload New Gun Data</h2>
+      <form id="uploadForm">
+        <label for="gunName">Gun Name</label>
+        <input type="text" id="gunName" name="name" placeholder="Enter gun name" required>
+
+        <label for="csvFile">Upload CSV</label>
+        <input type="file" id="csvFile" name="file" accept=".csv" required>
+
+        <button type="submit">Upload</button>
+      </form>
+      <div id="uploadMsg"></div>
+    </section>
+
+    <section class="sql-query">
+      <h2>SQL Query Interface</h2>
+      <div class="query-help">
+        <p><strong>Available Tables:</strong> Each uploaded gun creates a table named <code>gun_[id]_[name]</code></p>
+        <p><strong>Columns:</strong> <code>id</code>, <code>x</code>, <code>y</code>, <code>z</code></p>
+        <p><strong>Example:</strong> <code>SELECT * FROM gun_1_AK47 WHERE x > 0 AND y > 0 AND z < 0</code></p>
+        <button type="button" id="loadTablesBtn" style="margin-top: 10px; padding: 8px 16px; background: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer;">Load Available Tables</button>
+        <button type="button" id="testSqlBtn" style="margin-top: 10px; margin-left: 10px; padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;">Test SQL Connection</button>
+        <button type="button" id="testSimpleBtn" style="margin-top: 10px; margin-left: 10px; padding: 8px 16px; background: #ffc107; color: black; border: none; border-radius: 4px; cursor: pointer;">Test Simple Query</button>
+        <button type="button" id="testUserBtn" style="margin-top: 10px; margin-left: 10px; padding: 8px 16px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer;">Test User Query</button>
+        <div id="availableTables"></div>
+      </div>
+      <form id="sqlForm">
+        <label for="sqlQuery">SQL Query</label>
+        <textarea id="sqlQuery" name="query" placeholder="Enter your SQL SELECT query here..." rows="4" required></textarea>
+        <button type="submit">Execute Query</button>
+      </form>
+      <div id="sqlMsg"></div>
+      <div id="sqlResults"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2025 Gun Coordinate Project</p>
+  </footer>
+
+  <script>
+    const apiBase = `${window.location.origin}/api`;
+
+    // Load and display uploaded guns
+    async function loadGuns() {
+      const gunListEl = document.getElementById('gunList');
+      try {
+        const res = await fetch(`${apiBase}/guns/`);
+        const data = await res.json();
+        
+        if (data.results && data.results.length > 0) {
+          gunListEl.innerHTML = '<ul>';
+          data.results.forEach(gun => {
+            const li = document.createElement('li');
+            const link = document.createElement('a');
+            link.href = `gun.html?id=${gun.id}&name=${encodeURIComponent(gun.name)}`;
+            link.textContent = `${gun.name} (Uploaded: ${new Date(gun.uploaded_at).toLocaleDateString()})`;
+            link.style.textDecoration = 'none';
+            link.style.color = '#667eea';
+            link.style.fontWeight = 'bold';
+            li.appendChild(link);
+            gunListEl.appendChild(li);
+          });
+          gunListEl.innerHTML += '</ul>';
+        } else {
+          gunListEl.innerHTML = '<p>No guns uploaded yet. Upload a CSV file below!</p>';
+        }
+      } catch (error) {
+        console.error('Error loading guns:', error);
+        gunListEl.innerHTML = '<p>Error loading guns. Make sure the server is running.</p>';
+      }
+    }
+
+    // Handle upload form
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const uploadMsg = document.getElementById('uploadMsg');
+      
+      uploadMsg.textContent = 'Uploading...';
+      uploadMsg.style.color = 'blue';
+      
+      try {
+        const res = await fetch(`${apiBase}/guns/upload/`, {
+          method: 'POST',
+          body: formData
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+          uploadMsg.textContent = `Successfully uploaded: ${data.name}`;
+          uploadMsg.style.color = 'green';
+          e.target.reset(); // Clear form
+          loadGuns(); // Refresh the gun list
+        } else {
+          throw new Error(data.detail || 'Upload failed');
+        }
+      } catch (error) {
+        console.error('Upload error:', error);
+        uploadMsg.textContent = `Error: ${error.message}`;
+        uploadMsg.style.color = 'red';
+      }
+    });
+
+    // Handle SQL query form
+    document.getElementById('sqlForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const query = document.getElementById('sqlQuery').value.trim();
+      const sqlMsg = document.getElementById('sqlMsg');
+      const sqlResults = document.getElementById('sqlResults');
+      
+      if (!query) {
+        sqlMsg.textContent = 'Please enter a SQL query';
+        sqlMsg.style.color = 'red';
+        return;
+      }
+      
+      sqlMsg.textContent = 'Executing query...';
+      sqlMsg.style.color = 'blue';
+      sqlResults.innerHTML = '';
+      
+      try {
+        const formData = new FormData();
+        formData.append('query', query);
+        
+        const res = await fetch(`${apiBase}/sql/query/`, {
+          method: 'POST',
+          body: formData
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok && data.success) {
+          sqlMsg.textContent = `Query executed successfully. ${data.row_count} rows returned.`;
+          sqlMsg.style.color = 'green';
+          
+          // Display results in a table
+          if (data.data && data.data.length > 0) {
+            let tableHTML = '<table border="1" style="width: 100%; border-collapse: collapse; margin-top: 10px;">';
+            tableHTML += '<thead><tr>';
+            data.columns.forEach(col => {
+              tableHTML += `<th style="padding: 8px; background-color: #f0f0f0;">${col}</th>`;
+            });
+            tableHTML += '</tr></thead><tbody>';
+            
+            data.data.forEach(row => {
+              tableHTML += '<tr>';
+              data.columns.forEach(col => {
+                tableHTML += `<td style="padding: 8px; text-align: center;">${row[col]}</td>`;
+              });
+              tableHTML += '</tr>';
+            });
+            
+            tableHTML += '</tbody></table>';
+            sqlResults.innerHTML = tableHTML;
+          } else {
+            sqlResults.innerHTML = '<p>No results found.</p>';
+          }
+        } else {
+          throw new Error(data.error || 'Query execution failed');
+        }
+      } catch (error) {
+        console.error('SQL query error:', error);
+        sqlMsg.textContent = `Error: ${error.message}`;
+        sqlMsg.style.color = 'red';
+        sqlResults.innerHTML = '';
+      }
+    });
+
+    // Load available tables
+    document.getElementById('loadTablesBtn').addEventListener('click', async () => {
+      const tablesDiv = document.getElementById('availableTables');
+      tablesDiv.innerHTML = 'Loading tables...';
+      
+      try {
+        const res = await fetch(`${apiBase}/sql/tables/`);
+        const data = await res.json();
+        
+        if (data.tables && data.tables.length > 0) {
+          let tablesHTML = '<h4>Available Tables:</h4><ul>';
+          data.tables.forEach(table => {
+            tablesHTML += `<li><strong>${table.table_name}</strong> (Gun: ${table.gun_name}) - Columns: ${table.columns.join(', ')}</li>`;
+          });
+          tablesHTML += '</ul>';
+          if (data.example_query) {
+            tablesHTML += `<p><strong>Example Query:</strong><br><code>${data.example_query}</code></p>`;
+          }
+          tablesDiv.innerHTML = tablesHTML;
+        } else {
+          tablesDiv.innerHTML = '<p>No tables available. Upload some gun data first!</p>';
+        }
+      } catch (error) {
+        console.error('Error loading tables:', error);
+        tablesDiv.innerHTML = '<p>Error loading tables: ' + error.message + '</p>';
+      }
+    });
+
+    // Test SQL connection
+    document.getElementById('testSqlBtn').addEventListener('click', async () => {
+      const tablesDiv = document.getElementById('availableTables');
+      tablesDiv.innerHTML = 'Testing SQL connection...';
+      
+      try {
+        const res = await fetch(`${apiBase}/sql/test/`);
+        const data = await res.json();
+        
+        if (data.success) {
+          tablesDiv.innerHTML = `<p style="color: green;"><strong>SQL Test Successful!</strong><br>
+            Basic Query: ${JSON.stringify(data.basic_query)}<br>
+            Table Test: ${JSON.stringify(data.table_test)}<br>
+            Message: ${data.message}</p>`;
+        } else {
+          tablesDiv.innerHTML = `<p style="color: red;">SQL Test Failed: ${data.error}</p>`;
+        }
+      } catch (error) {
+        console.error('Error testing SQL:', error);
+        tablesDiv.innerHTML = `<p style="color: red;">Error testing SQL: ${error.message}</p>`;
+      }
+    });
+
+    // Test simple query
+    document.getElementById('testSimpleBtn').addEventListener('click', async () => {
+      const tablesDiv = document.getElementById('availableTables');
+      tablesDiv.innerHTML = 'Testing simple query...';
+      
+      try {
+        const res = await fetch(`${apiBase}/sql/simple-test/`, {
+          method: 'POST'
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          tablesDiv.innerHTML = `<p style="color: green;"><strong>Simple Query Test Successful!</strong><br>
+            Columns: ${JSON.stringify(data.columns)}<br>
+            Data: ${JSON.stringify(data.data)}<br>
+            Message: ${data.message}</p>`;
+        } else {
+          tablesDiv.innerHTML = `<p style="color: red;">Simple Query Test Failed: ${data.error}</p>`;
+        }
+      } catch (error) {
+        console.error('Error testing simple query:', error);
+        tablesDiv.innerHTML = `<p style="color: red;">Error testing simple query: ${error.message}</p>`;
+      }
+    });
+
+    // Test user query
+    document.getElementById('testUserBtn').addEventListener('click', async () => {
+      const tablesDiv = document.getElementById('availableTables');
+      tablesDiv.innerHTML = 'Testing user query...';
+      
+      try {
+        const res = await fetch(`${apiBase}/sql/user-test/`, {
+          method: 'POST'
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+          tablesDiv.innerHTML = `<p style="color: green;"><strong>User Query Test Successful!</strong><br>
+            Query: ${data.query}<br>
+            Columns: ${JSON.stringify(data.columns)}<br>
+            Data: ${JSON.stringify(data.data)}<br>
+            Message: ${data.message}</p>`;
+        } else {
+          tablesDiv.innerHTML = `<p style="color: red;">User Query Test Failed: ${data.error}</p>`;
+        }
+      } catch (error) {
+        console.error('Error testing user query:', error);
+        tablesDiv.innerHTML = `<p style="color: red;">Error testing user query: ${error.message}</p>`;
+      }
+    });
+
+    // Load guns when page loads
+    loadGuns();
+  </script>
+</body>
+</html>
